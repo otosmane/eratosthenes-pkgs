@@ -1,16 +1,16 @@
 # Maintainer: Peter Jackson <pete@peteonrails.com>
 pkgname=voxtype-bin
-pkgver=0.6.6
-pkgrel=2
-pkgdesc="Push-to-talk voice-to-text for Linux (pre-built binaries)"
-arch=('x86_64')
+pkgver=2.0.0
+pkgrel=1
+pkgdesc="Push-to-talk voice-to-text for Linux (pre-built unified 2.0 binary)"
+arch=('x86_64' 'aarch64')
 url="https://voxtype.io"
 license=('MIT')
 depends=(
     'alsa-lib'
     'curl'
-    'gcc-libs'
     'glibc'
+    'libgcc'
 )
 optdepends=(
     'wtype: keyboard simulation for Wayland (recommended, best CJK support)'
@@ -21,101 +21,184 @@ optdepends=(
     'pipewire: audio server (recommended)'
     'pipewire-alsa: ALSA compatibility for PipeWire (required if using PipeWire)'
     'pulseaudio: audio server (alternative to PipeWire)'
-    'vulkan-icd-loader: GPU acceleration via Vulkan for Whisper (enable with: voxtype setup gpu --enable)'
-    'cuda: GPU acceleration via CUDA for ONNX engines (NVIDIA GPUs)'
-    'rocm-hip-runtime: GPU acceleration via ROCm for ONNX engines (AMD GPUs)'
+    'vulkan-icd-loader: GPU acceleration via Vulkan (auto-detected at runtime)'
     'ollama: local AI summarization for meeting mode'
+    'gtk4-layer-shell: runtime for the GTK4 on-screen mic visualizer (voxtype-osd-gtk4)'
+    'gtk4: the meeting/settings window on desktops without Quickshell (voxtype-meetings-gtk4)'
+    'quickshell: Quickshell-based OSD and meeting frontend (opt in via [osd] frontend = "quickshell")'
 )
 provides=('voxtype')
-conflicts=('voxtype')
+conflicts=('voxtype' 'voxtype-bin-rc' 'voxtype-git')
 backup=('etc/voxtype/config.toml')
 install=voxtype-bin.install
-validpgpkeys=('E79F5BAF8CD51A806AA27DBB7DA2709247D75BC6')  # Peter Jackson <pete@peteonrails.com>
-_github="https://github.com/peteonrails/voxtype/releases/download/v$pkgver"
-source=(
-    # Whisper binaries
-    "voxtype-$pkgver-avx2::$_github/voxtype-$pkgver-linux-x86_64-avx2"
-    "voxtype-$pkgver-avx2.asc::$_github/voxtype-$pkgver-linux-x86_64-avx2.asc"
-    "voxtype-$pkgver-avx512::$_github/voxtype-$pkgver-linux-x86_64-avx512"
-    "voxtype-$pkgver-avx512.asc::$_github/voxtype-$pkgver-linux-x86_64-avx512.asc"
-    "voxtype-$pkgver-vulkan::$_github/voxtype-$pkgver-linux-x86_64-vulkan"
-    "voxtype-$pkgver-vulkan.asc::$_github/voxtype-$pkgver-linux-x86_64-vulkan.asc"
-    # ONNX binaries (all ONNX engines: Parakeet, Moonshine, SenseVoice, Paraformer, Dolphin, Omnilingual)
-    "voxtype-$pkgver-onnx-avx2::$_github/voxtype-$pkgver-linux-x86_64-onnx-avx2"
-    "voxtype-$pkgver-onnx-avx2.asc::$_github/voxtype-$pkgver-linux-x86_64-onnx-avx2.asc"
-    "voxtype-$pkgver-onnx-avx512::$_github/voxtype-$pkgver-linux-x86_64-onnx-avx512"
-    "voxtype-$pkgver-onnx-avx512.asc::$_github/voxtype-$pkgver-linux-x86_64-onnx-avx512.asc"
-    "voxtype-$pkgver-onnx-cuda::$_github/voxtype-$pkgver-linux-x86_64-onnx-cuda"
-    "voxtype-$pkgver-onnx-cuda.asc::$_github/voxtype-$pkgver-linux-x86_64-onnx-cuda.asc"
-    "voxtype-$pkgver-onnx-rocm::$_github/voxtype-$pkgver-linux-x86_64-onnx-rocm"
-    "voxtype-$pkgver-onnx-rocm.asc::$_github/voxtype-$pkgver-linux-x86_64-onnx-rocm.asc"
-    # Config and support files
-    "config-$pkgver.toml::https://raw.githubusercontent.com/peteonrails/voxtype/v$pkgver/config/default.toml"
-    "voxtype-$pkgver.service::https://raw.githubusercontent.com/peteonrails/voxtype/v$pkgver/packaging/systemd/voxtype.service"
-    "voxtype-$pkgver.bash::https://raw.githubusercontent.com/peteonrails/voxtype/v$pkgver/packaging/completions/voxtype.bash"
-    "voxtype-$pkgver.zsh::https://raw.githubusercontent.com/peteonrails/voxtype/v$pkgver/packaging/completions/voxtype.zsh"
-    "voxtype-$pkgver.fish::https://raw.githubusercontent.com/peteonrails/voxtype/v$pkgver/packaging/completions/voxtype.fish"
-    "LICENSE-$pkgver::https://raw.githubusercontent.com/peteonrails/voxtype/v$pkgver/LICENSE"
-    "README-$pkgver.md::https://raw.githubusercontent.com/peteonrails/voxtype/v$pkgver/README.md"
+validpgpkeys=(
+    # Peter Jackson's offline maintainer primary. Signs the source tarball and
+    # cross-signed the CI primary below.
+    'E79F5BAF8CD51A806AA27DBB7DA2709247D75BC6'
+    # Voxtype CI release signing primary (cross-signed by E79F5BAF...).
+    # Signs every prebuilt release binary from v0.7.5 on.
+    '9CCF7915B750CAE8B095ED1AA3FC9F33FD209279'
 )
+
+_github="https://github.com/peteonrails/voxtype/releases/download/v${pkgver}"
+
+source=(
+    "voxtype-${pkgver}.tar.gz::https://github.com/peteonrails/voxtype/archive/refs/tags/v${pkgver}.tar.gz"
+    "voxtype-${pkgver}.tar.gz.asc::${_github}/voxtype-${pkgver}.tar.gz.asc"
+)
+
+source_x86_64=(
+    "voxtype-${pkgname}-${pkgver}-x86_64::${_github}/voxtype-${pkgver}-linux-x86_64"
+    "voxtype-${pkgname}-${pkgver}-x86_64.asc::${_github}/voxtype-${pkgver}-linux-x86_64.asc"
+    "voxtype-${pkgname}-${pkgver}-x86_64-osd::${_github}/voxtype-${pkgver}-linux-x86_64-osd"
+    "voxtype-${pkgname}-${pkgver}-x86_64-osd.asc::${_github}/voxtype-${pkgver}-linux-x86_64-osd.asc"
+    "voxtype-${pkgname}-${pkgver}-x86_64-osd-gtk4::${_github}/voxtype-${pkgver}-linux-x86_64-osd-gtk4"
+    "voxtype-${pkgname}-${pkgver}-x86_64-osd-gtk4.asc::${_github}/voxtype-${pkgver}-linux-x86_64-osd-gtk4.asc"
+    "voxtype-${pkgname}-${pkgver}-x86_64-osd-quickshell::${_github}/voxtype-${pkgver}-linux-x86_64-osd-quickshell"
+    "voxtype-${pkgname}-${pkgver}-x86_64-osd-quickshell.asc::${_github}/voxtype-${pkgver}-linux-x86_64-osd-quickshell.asc"
+    "voxtype-${pkgname}-${pkgver}-x86_64-audio-bridge::${_github}/voxtype-${pkgver}-linux-x86_64-audio-bridge"
+    "voxtype-${pkgname}-${pkgver}-x86_64-audio-bridge.asc::${_github}/voxtype-${pkgver}-linux-x86_64-audio-bridge.asc"
+    "voxtype-${pkgname}-${pkgver}-x86_64-meetings-gtk4::${_github}/voxtype-${pkgver}-linux-x86_64-meetings-gtk4"
+    "voxtype-${pkgname}-${pkgver}-x86_64-meetings-gtk4.asc::${_github}/voxtype-${pkgver}-linux-x86_64-meetings-gtk4.asc"
+)
+
+source_aarch64=(
+    "voxtype-${pkgname}-${pkgver}-aarch64::${_github}/voxtype-${pkgver}-linux-aarch64"
+    "voxtype-${pkgname}-${pkgver}-aarch64.asc::${_github}/voxtype-${pkgver}-linux-aarch64.asc"
+    "voxtype-${pkgname}-${pkgver}-aarch64-osd::${_github}/voxtype-${pkgver}-linux-aarch64-osd"
+    "voxtype-${pkgname}-${pkgver}-aarch64-osd.asc::${_github}/voxtype-${pkgver}-linux-aarch64-osd.asc"
+    "voxtype-${pkgname}-${pkgver}-aarch64-osd-gtk4::${_github}/voxtype-${pkgver}-linux-aarch64-osd-gtk4"
+    "voxtype-${pkgname}-${pkgver}-aarch64-osd-gtk4.asc::${_github}/voxtype-${pkgver}-linux-aarch64-osd-gtk4.asc"
+    "voxtype-${pkgname}-${pkgver}-aarch64-osd-quickshell::${_github}/voxtype-${pkgver}-linux-aarch64-osd-quickshell"
+    "voxtype-${pkgname}-${pkgver}-aarch64-osd-quickshell.asc::${_github}/voxtype-${pkgver}-linux-aarch64-osd-quickshell.asc"
+    "voxtype-${pkgname}-${pkgver}-aarch64-audio-bridge::${_github}/voxtype-${pkgver}-linux-aarch64-audio-bridge"
+    "voxtype-${pkgname}-${pkgver}-aarch64-audio-bridge.asc::${_github}/voxtype-${pkgver}-linux-aarch64-audio-bridge.asc"
+    "voxtype-${pkgname}-${pkgver}-aarch64-meetings-gtk4::${_github}/voxtype-${pkgver}-linux-aarch64-meetings-gtk4"
+    "voxtype-${pkgname}-${pkgver}-aarch64-meetings-gtk4.asc::${_github}/voxtype-${pkgver}-linux-aarch64-meetings-gtk4.asc"
+)
+
 sha256sums=(
-    # Whisper binaries
-    '505933791bb9389ef851813c404eefe63b186eba3aa842b2b321a164ecb8a6db'  # voxtype-avx2
-    'SKIP'                                                              # voxtype-avx2.asc
-    'ad9631c1fa810cab0749d66b73a549b6634047bbe36f004ad52d24acf969a467'  # voxtype-avx512
-    'SKIP'                                                              # voxtype-avx512.asc
-    '2f7cf1bb199c2d25cae6566c2df0bbe62d39e712f9abea329cb2d563a3b548fe'  # voxtype-vulkan
-    'SKIP'                                                              # voxtype-vulkan.asc
-    # ONNX binaries
-    '300d040d682e39fdb3a5beca4814cdd1bc127d61efaea917ea43031193aba92f'  # voxtype-onnx-avx2
-    'SKIP'                                                              # voxtype-onnx-avx2.asc
-    '3799fb9a6d5d59e132286b8c5f7166d849a746dcd255d2b24b77c87a3bd9fbb6'  # voxtype-onnx-avx512
-    'SKIP'                                                              # voxtype-onnx-avx512.asc
-    'ce130d9190274b84c61c974dbeeb3d92c308285f40d4d0befaa135be49af1a09'  # voxtype-onnx-cuda
-    'SKIP'                                                              # voxtype-onnx-cuda.asc
-    '456026cc5b0122b3f99a52691c82579bda16d1c36bd739a378b7b1ea24f1294f'  # voxtype-onnx-rocm
-    'SKIP'                                                              # voxtype-onnx-rocm.asc
-    # Config and support files
-    'SKIP'  # config.toml
-    'SKIP'  # voxtype.service
-    'SKIP'  # voxtype.bash
-    'SKIP'  # voxtype.zsh
-    'SKIP'  # voxtype.fish
-    'SKIP'  # LICENSE
-    'SKIP'  # README.md
+    '9362ca5f6870f6ce2dc68041c471ebce458007f065f69a03e0f3d331e9c5c677'
+    'SKIP'
+)
+
+sha256sums_x86_64=(
+    '34e097e00f46ffc45d16fbbd5511cf931986159349102cecc4c90f6782ba91de'
+    'SKIP'
+    '3a25d853f8e793fcbb0418c93e23647f5f74e783cda5cf78ccaae069b00f9ecc'
+    'SKIP'
+    '0fc9deda1442fa6526682bc8b95d115630ff413e61b113bdecf607eb08289b8e'
+    'SKIP'
+    'ac18d933298135abe9494ec4a97858d9ca0bdfa53c5445ec1efd30231265d14a'
+    'SKIP'
+    '9b87481bde13687daffbd78ba80e0d7983df78130a79d26778597da8bf9ac233'
+    'SKIP'
+    '78c3950b6e19260e062a03211f09b50d05698a8908b6117ef36d3e5f774c984a'
+    'SKIP'
+)
+
+sha256sums_aarch64=(
+    '7f820d448fd50e603751a5ae7bc6c52dedde3b2ea82817991b0c9e552e8243b4'
+    'SKIP'
+    '6246af1309cebdfca3a41ec5212a25cc467aceb5deda56510a7ae3789f98f22c'
+    'SKIP'
+    '0447fa12f9568b8894916938803a9712ca94f837cedd643912087fdedf5d0376'
+    'SKIP'
+    'd3fa7f5e6cda247fdd481ac6367bad32f45322881e423b1edfb0581c544dd035'
+    'SKIP'
+    'd4e763b9ec4992da13c7297599be6baad4e01a15d6995ef506e0b70ee475ad01'
+    'SKIP'
+    'f618d5397318c2121b68cf31164a347caa832a52c897ab2d30571f4a36f205f6'
+    'SKIP'
 )
 
 package() {
-    # Install Whisper CPU binaries to /usr/lib/voxtype/
-    install -Dm755 "$srcdir/voxtype-$pkgver-avx2" "$pkgdir/usr/lib/voxtype/voxtype-avx2"
-    install -Dm755 "$srcdir/voxtype-$pkgver-avx512" "$pkgdir/usr/lib/voxtype/voxtype-avx512"
+    local src="$srcdir/voxtype-${pkgname}-${pkgver}-${CARCH}"
+    local tree="$srcdir/voxtype-${pkgver}"
 
-    # Install Whisper Vulkan GPU binary
-    install -Dm755 "$srcdir/voxtype-$pkgver-vulkan" "$pkgdir/usr/lib/voxtype/voxtype-vulkan"
+    # Install unified 2.0 binary at /usr/lib/voxtype/voxtype; post_install and
+    # post_upgrade link /usr/bin/voxtype -> /usr/lib/voxtype/voxtype.
+    # Keeping /usr/bin/voxtype out of the package manifest prevents pacman
+    # file-conflict errors when upgrading from 1.x packages where /usr/bin/voxtype
+    # was an untracked symlink or wrapper script created in post_install.
+    install -Dm755 "${src}" "$pkgdir/usr/lib/voxtype/voxtype"
 
-    # Install ONNX binaries (all ONNX engines)
-    install -Dm755 "$srcdir/voxtype-$pkgver-onnx-avx2" "$pkgdir/usr/lib/voxtype/voxtype-onnx-avx2"
-    install -Dm755 "$srcdir/voxtype-$pkgver-onnx-avx512" "$pkgdir/usr/lib/voxtype/voxtype-onnx-avx512"
-    install -Dm755 "$srcdir/voxtype-$pkgver-onnx-cuda" "$pkgdir/usr/lib/voxtype/voxtype-onnx-cuda"
-    install -Dm755 "$srcdir/voxtype-$pkgver-onnx-rocm" "$pkgdir/usr/lib/voxtype/voxtype-onnx-rocm"
+    # Companion binaries: OSD launcher + frontends + GTK4 meetings/settings window
+    install -Dm755 "${src}-osd" "$pkgdir/usr/lib/voxtype/voxtype-osd"
+    install -Dm755 "${src}-osd-gtk4" "$pkgdir/usr/lib/voxtype/voxtype-osd-gtk4"
+    install -Dm755 "${src}-osd-quickshell" "$pkgdir/usr/lib/voxtype/voxtype-osd-quickshell"
+    install -Dm755 "${src}-meetings-gtk4" "$pkgdir/usr/lib/voxtype/voxtype-meetings-gtk4"
+    install -d "$pkgdir/usr/bin"
+    ln -sf /usr/lib/voxtype/voxtype-osd "$pkgdir/usr/bin/voxtype-osd"
 
-    # /usr/bin/voxtype symlink is managed by the .install script
-    # to preserve user-configured backends across upgrades
+    # voxtype-audio-bridge: NDJSON sidecar for Quickshell OSD
+    install -Dm755 "${src}-audio-bridge" "$pkgdir/usr/bin/voxtype-audio-bridge"
 
-    # Install default configuration
-    install -Dm644 "$srcdir/config-$pkgver.toml" "$pkgdir/etc/voxtype/config.toml"
+    # Native messaging host for the meeting speaker browser extension
+    install -Dm755 "$tree/packaging/scripts/meeting-speaker-host" \
+        "$pkgdir/usr/lib/voxtype/meeting-speaker-host"
 
-    # Install systemd user service
-    install -Dm644 "$srcdir/voxtype-$pkgver.service" "$pkgdir/usr/lib/systemd/user/voxtype.service"
+    # Quickshell QML tree (OSD and standalone meeting view)
+    install -d "$pkgdir/usr/share/voxtype"
+    cp -a "$tree/quickshell" "$pkgdir/usr/share/voxtype/"
+    find "$pkgdir/usr/share/voxtype/quickshell" -type f -exec chmod 644 {} +
+    find "$pkgdir/usr/share/voxtype/quickshell" -type d -exec chmod 755 {} +
 
-    # Install documentation
-    install -Dm644 "$srcdir/README-$pkgver.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+    # Omarchy Settings plugin in versioned layout: io.voxtype.settings/<version>/Panel.qml
+    bash "$tree/scripts/stage-omarchy-plugin.sh" \
+        "$tree/omarchy-plugin" \
+        "$pkgdir/usr/share/voxtype/omarchy-plugin"
+    local _plugin="$pkgdir/usr/share/voxtype/omarchy-plugin/io.voxtype.settings"
+    if [[ ! -f $_plugin/$pkgver/Panel.qml ]] ||
+        ! grep -q "\"version\"[[:space:]]*:[[:space:]]*\"$pkgver\"" "$_plugin/manifest.json"; then
+        printf '==> ERROR: voxtype-bin: Omarchy plugin manifest does not match version %s\n' \
+            "$pkgver" >&2
+        return 1
+    fi
 
-    # Install license
-    install -Dm644 "$srcdir/LICENSE-$pkgver" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    # OSD style packages, recipes, and browser extension
+    install -d "$pkgdir/usr/share/voxtype/osd" \
+        "$pkgdir/usr/share/voxtype/osd-recipes" \
+        "$pkgdir/usr/share/voxtype/browser-extension"
+    cp -a "$tree/examples/osd-packages/." "$pkgdir/usr/share/voxtype/osd/"
+    find "$pkgdir/usr/share/voxtype/osd" -type f -exec chmod 644 {} +
+    find "$pkgdir/usr/share/voxtype/osd" -type d -exec chmod 755 {} +
+    cp -a "$tree/examples/osd-recipes/." "$pkgdir/usr/share/voxtype/osd-recipes/"
+    find "$pkgdir/usr/share/voxtype/osd-recipes" -type f -exec chmod 644 {} +
+    find "$pkgdir/usr/share/voxtype/osd-recipes" -type d -exec chmod 755 {} +
+    cp -a "$tree/browser-extension/extension/." "$pkgdir/usr/share/voxtype/browser-extension/"
+    find "$pkgdir/usr/share/voxtype/browser-extension" -type f -exec chmod 644 {} +
+    find "$pkgdir/usr/share/voxtype/browser-extension" -type d -exec chmod 755 {} +
 
-    # Install shell completions
-    install -Dm644 "$srcdir/voxtype-$pkgver.bash" "$pkgdir/usr/share/bash-completion/completions/voxtype"
-    install -Dm644 "$srcdir/voxtype-$pkgver.zsh" "$pkgdir/usr/share/zsh/site-functions/_voxtype"
-    install -Dm644 "$srcdir/voxtype-$pkgver.fish" "$pkgdir/usr/share/fish/vendor_completions.d/voxtype.fish"
+    # Desktop entries, terminal launcher, and icons
+    install -Dm755 "$tree/packaging/scripts/voxtype-configure-launcher" \
+        "$pkgdir/usr/bin/voxtype-configure-launcher"
+    install -Dm644 "$tree/packaging/voxtype-configure.desktop" \
+        "$pkgdir/usr/share/applications/voxtype-configure.desktop"
+    install -Dm644 "$tree/packaging/voxtype.desktop" \
+        "$pkgdir/usr/share/applications/voxtype.desktop"
+    install -Dm644 "$tree/packaging/voxtype-meetings.desktop" \
+        "$pkgdir/usr/share/applications/voxtype-meetings.desktop"
+    install -Dm644 "$tree/assets/icon.svg" \
+        "$pkgdir/usr/share/icons/hicolor/scalable/apps/voxtype.svg"
+    install -Dm644 "$tree/assets/icon.png" \
+        "$pkgdir/usr/share/icons/hicolor/128x128/apps/voxtype.png"
+
+    # Default configuration and systemd user service
+    install -Dm644 "$tree/config/default.toml" "$pkgdir/etc/voxtype/config.toml"
+    install -Dm644 "$tree/packaging/systemd/voxtype.service" \
+        "$pkgdir/usr/lib/systemd/user/voxtype.service"
+
+    # Documentation and license
+    install -Dm644 "$tree/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+    install -Dm644 "$tree/THIRD_PARTY.md" "$pkgdir/usr/share/doc/$pkgname/THIRD_PARTY.md"
+    install -Dm644 "$tree/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+
+    # Shell completions
+    install -Dm644 "$tree/packaging/completions/voxtype.bash" \
+        "$pkgdir/usr/share/bash-completion/completions/voxtype"
+    install -Dm644 "$tree/packaging/completions/voxtype.zsh" \
+        "$pkgdir/usr/share/zsh/site-functions/_voxtype"
+    install -Dm644 "$tree/packaging/completions/voxtype.fish" \
+        "$pkgdir/usr/share/fish/vendor_completions.d/voxtype.fish"
 }
